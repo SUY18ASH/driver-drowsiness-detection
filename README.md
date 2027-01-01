@@ -1,192 +1,45 @@
-# Driver Drowsiness Detection
+# Driver Drowsiness Detection Model
 
-This project implements a real-time driver drowsiness detection system with a web-based dashboard interface. It uses deep learning (CNN) and MediaPipe to detect driver drowsiness by monitoring eye states and provides real-time alerts through a sophisticated web interface.
+Made by Vidhi Sunil Bajaj, Kanak Parmar Rajput and Shanu Patel
+Introduction to Deep Learning - Mini Project
 
-## 🚀 Features
+A real-time system that watches the driver through a webcam and raises an
+alert when the eyes stay closed too long. It combines MediaPipe Face Mesh,
+the Eye Aspect Ratio (EAR) with automatic per-user calibration, and a CNN
+eye classifier, and shows everything on a Flask web dashboard.
 
-- Real-time drowsiness detection through webcam
-- Web-based dashboard interface
-- Live status monitoring and analytics
-- Session recording and playback
-- Configurable alert thresholds
-- Dark/Light mode support
-- Real-time data visualization
-- System logs and alerts history
+## Features
+- Live webcam detection with open / closed eye status
+- Works with or without glasses and in dim light (EAR + CLAHE + CNN fallback)
+- Automatic calibration to each user's eye size
+- Dashboard: live video, drowsiness level, charts, system logs, alert banner and sound
+- Adjustable alert sensitivity, dark and light themes
 
-## 🧠 Tech Stack
+## Setup
+Requires Python 3.10.
 
-### Backend
-- **Language**: Python
-- **Web Framework**: Flask
-- **ML/CV Libraries**:
-  - TensorFlow / Keras
-  - MediaPipe
-  - OpenCV
-  - NumPy
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    python app.py
 
-### Frontend
-- **HTML5/CSS3/JavaScript**
-- **Libraries**:
-  - Chart.js (for real-time graphs)
-  - MaterialDesignIcons
-  - TailwindCSS
+Open http://127.0.0.1:5000, click Start Detection and keep your eyes open
+for about 3 seconds while it calibrates.
 
-### ML Model
-- CNN for eye state classification
-- MediaPipe Face Mesh for facial landmark detection
-- Real-time video processing pipeline
+## Project structure
+    app.py                Flask server and detection pipeline
+    templates/index.html  Dashboard
+    static/sounds/        Alert sounds
+    model/                Trained CNN (drowsiness_model.keras)
+    notebooks/            Model training notebook
+    split_dataset.py      80/20 train-test split script
+    docs/                 Project report
 
-## 📁 Project Structure
+## Credits
+Based on https://github.com/SUY18ASH/driver-drowsiness-detection by
+Suyash Chouksey and Srajan Soni (MIT licensed). Our changes: hybrid EAR + CNN
+detection with calibration, dim-light and glasses handling, a redesigned
+dashboard, and dependency and model-loading fixes.
 
-```bash
-driver-drowsiness-detection/
-├── static/
-│   ├── css/
-│   │   └── style.css
-│   ├── js/
-│   │   ├── main.js
-│   │   ├── alert-system.js
-│   │   ├── ui-controls.js
-│   │   └── user-settings.js
-│   ├── audio/
-│   │   └── alert.mp3
-│   └── img/
-│       └── alert-icon.png
-├── templates/
-│   └── index.html
-├── model/
-│   └── drowsiness_model.h5
-├── sessions/
-│   └── [session recordings]
-├── data/
-│   └── profiles.json
-├── dataset/
-│   ├── train/
-│   │   ├── Open/
-│   │   └── Closed/
-│   └── test/
-│       ├── Open/
-│       └── Closed/
-├── notebooks/
-│   └── train_model.ipynb
-├── utils/
-│   └── [utility scripts]
-├── split_dataset.py
-├── app.py
-├── main.py
-├── requirements.txt
-└── README.md
-```
-
-## 📦 Setup Instructions
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/SUY18ASH/driver-drowsiness-detection.git
-cd driver-drowsiness-detection
-```
-
-### 2. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Run the Application
-
-```bash
-python app.py
-```
-
-The application will be available at `http://localhost:5000`
-
-## 💾 Model Output
-
-- The trained model will be saved to:
-
-```bash
-model/drowsiness_model.keras
-```
-
-## 💡 Features Detail
-
-### Real-time Detection
-- Detects closed or open eyes using a CNN model
-- Uses MediaPipe's Face Mesh for eye tracking
-- Plays an alert sound if drowsiness is detected
-- Live webcam feed processing
-- Drowsiness level calculation
-- Configurable detection thresholds
-
-### Dashboard Interface
-- Real-time status monitoring
-- Dynamic charts and statistics
-- System logs display
-- Session recording and playback
-- Dark/Light mode toggle
-
-### Alert System
-- Configurable alert thresholds
-- Visual and audio alerts
-- Browser notifications
-- Alert history logging
-
-### Session Management
-- Session recording
-- Playback functionality
-- Session statistics
-- Data export capability
-
-## ⚙️ Configuration
-
-### Detection Settings
-- Drowsiness threshold adjustment
-- Frame check threshold configuration
-- Alert sensitivity settings
-
-### Alert Settings
-- Sound alerts toggle
-- Volume control
-- Browser notifications
-- Alert thresholds (Low, Medium, High)
-
-## 🔒 Security and Privacy
-
-- Local session storage
-- No cloud dependencies
-- Configurable data retention
-- Private user profiles
-
-## 🔮 Future Enhancements
-
-- Multiple camera support
-- Advanced analytics dashboard
-- Mobile app integration
-- Cloud backup option
-- AI-powered alert optimization
-- Remote monitoring capabilities
-
-## 👤 Authors
-
-- Suyash Chouksey
-- Srajan Soni
-
-## 📜 License
-
-This project is open-source and available under the MIT License.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
----
-
-For questions or support, please open an issue in the repository.
-
-## 🔖 Hashtags (for GitHub ReadMe SEO)
-
-```
-#drowsiness-detection #machinelearning #deep-learning #flask #opencv #mediapipe #realtimesystems #computervision #driver-safety #cnnmodel #pythonprojects #webdashboard #aiprojects #tensorflow #keras
-```
-
+## License
+MIT. See LICENSE.
