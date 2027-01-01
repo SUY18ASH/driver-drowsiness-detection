@@ -28,4 +28,4 @@ def split_and_copy(class_name, src_folder):
 split_and_copy('Open', SOURCE_DIR_OPEN)
 split_and_copy('Closed', SOURCE_DIR_CLOSED)
 
-print("✅ Dataset split complete!")
+print(" Dataset split complete!")

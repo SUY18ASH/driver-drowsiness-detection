@@ -1,216 +1,791 @@
+```html
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Driver Drowsiness Detection - Dashboard</title>
-    <!-- Dependencies -->
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@6.5.95/css/materialdesignicons.min.css" rel="stylesheet">
-    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-    
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Driver Drowsiness Detection Model</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5fb;
+      --card: #fff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --brand: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1220;
+      --card: #131c2e;
+      --text: #e5edf9;
+      --muted: #8fa0ba;
+      --line: #22304a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s;
+    }
+
+    .hero {
+      position: relative;
+      text-align: center;
+      color: #fff;
+      padding: 44px 20px 80px;
+      background: linear-gradient(135deg, #1d4ed8, #7c3aed 60%, #0ea5e9);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 4vw, 2.6rem);
+      letter-spacing: 0.3px;
+    }
+
+    .credits {
+      margin: 12px 0 4px;
+      font-size: 1.05rem;
+      opacity: 0.95;
+    }
+
+    .credits b {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 2px 10px;
+      border-radius: 20px;
+      margin: 0 2px;
+      display: inline-block;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 0.85rem;
+      opacity: 0.8;
+    }
+
+    .icon-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      border: 0;
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      max-width: 1280px;
+      margin: -48px auto 40px;
+      padding: 0 20px;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: #fff;
+    }
+
+    .pill.off { background: #64748b; }
+    .pill.ok  { background: var(--ok); }
+    .pill.warn { background: var(--warn); }
+    .pill.bad {
+      background: var(--bad);
+      animation: pulse 0.8s infinite;
+    }
+
+    .video-wrap {
+      position: relative;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      max-height: 480px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: box-shadow 0.2s;
+    }
+
+    .video-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .ph {
+      color: #94a3b8;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .ph span {
+      font-size: 3rem;
+      display: block;
+    }
+
+    body.alert .video-wrap {
+      box-shadow: 0 0 0 5px var(--bad), 0 0 30px var(--bad);
+    }
+
+    .btns {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 26px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .start { background: var(--brand); }
+    .stop  { background: var(--bad); }
+    .ghost {
+      background: var(--line);
+      color: var(--text);
+      padding: 8px 14px;
+      font-size: 0.85rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 700px) {
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat {
+      padding: 14px;
+    }
+
+    .stat small {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .stat .v {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .track {
+      height: 8px;
+      background: var(--line);
+      border-radius: 8px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    #bar {
+      height: 100%;
+      width: 0;
+      background: var(--ok);
+      transition: width 0.3s, background 0.3s;
+    }
+
+    .chart {
+      height: 200px;
+    }
+
+    .slider {
+      width: 100%;
+      accent-color: var(--brand);
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chip {
+      flex: 1;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--brand);
+    }
+
+    .logs {
+      height: 300px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      border-left: 3px solid var(--muted);
+    }
+
+    .log.bad {
+      border-color: var(--bad);
+      color: var(--bad);
+    }
+
+    .log.ok {
+      border-color: var(--ok);
+    }
+
+    .log time {
+      color: var(--muted);
+      margin-right: 6px;
+    }
+
+    .steps {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step {
+      flex: 1;
+      min-width: 70px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    .step.on {
+      background: var(--brand);
+      color: #fff;
+      border-color: var(--brand);
+    }
+
+    #stepText {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      min-height: 60px;
+    }
+
+    #alertBar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: var(--bad);
+      color: #fff;
+      text-align: center;
+      font-weight: 700;
+      padding: 14px;
+      font-size: 1.1rem;
+      transform: translateY(-100%);
+      transition: transform 0.25s;
+    }
+
+    #alertBar.show {
+      transform: translateY(0);
+      animation: pulse 0.8s infinite;
+    }
+
+    @keyframes pulse {
+      50% { opacity: 0.7; }
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding-bottom: 30px;
+    }
+  </style>
 </head>
 <body>
-    <!-- Top Bar -->
-    <div class="top-bar">
-        <h1 class="logo">Driver Drowsiness Detection</h1>
-        <div class="datetime-display">
-            Current Date and Time (UTC): <span id="dateTimeValue"></span>
+
+  <div id="alertBar">&#9888; DROWSINESS DETECTED &ndash; PLEASE WAKE UP!</div>
+
+  <header class="hero">
+    <button class="icon-btn" id="themeBtn" title="Toggle dark / light">&#9728;</button>
+    <h1>Driver Drowsiness Detection Model</h1>
+    <p class="credits">Made by <b>Vidhi Sunil Bajaj</b> <b>Kanak Parmar Rajput</b> and <b>Shanu Patel</b></p>
+    <p class="sub">Introduction to Deep Learning &middot; Mini Project</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="top">
+          <h3 style="margin:0">Live Camera Feed</h3>
+          <span class="pill off" id="pill">Idle</span>
         </div>
-        <button class="profile-menu-button" id="profileMenuBtn">
-            <i class="mdi mdi-account-circle"></i>
-        </button>
+        <div class="video-wrap">
+          <img id="video" alt="Video feed">
+          <div class="ph" id="ph">
+            <span>&#127909;</span>Press <b>Start Detection</b> to begin.<br>Keep your eyes open for ~3 seconds while it calibrates.
+          </div>
+        </div>
+        <div class="btns">
+          <button class="btn start" id="startBtn">&#9654; Start Detection</button>
+          <button class="btn stop" id="stopBtn" disabled>&#9632; Stop Detection</button>
+          <button class="btn ghost" id="muteBtn">&#128266; Sound on</button>
+        </div>
+      </section>
+
+      <div class="stats">
+        <div class="card stat">
+          <small>Face Detected</small>
+          <div class="v" id="face">No</div>
+        </div>
+        <div class="card stat">
+          <small>Eyes</small>
+          <div class="v" id="eyes">&mdash;</div>
+        </div>
+        <div class="card stat">
+          <small>Drowsiness Level</small>
+          <div class="v" id="lvl">0%</div>
+          <div class="track"><div id="bar"></div></div>
+        </div>
+        <div class="card stat">
+          <small>Last Update</small>
+          <div class="v" id="upd">-</div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="card stat">
+          <small>Session Time</small>
+          <div class="v" id="time">00:00</div>
+        </div>
+        <div class="card stat">
+          <small>Alerts Triggered</small>
+          <div class="v" id="alerts">0</div>
+        </div>
+        <div class="card stat">
+          <small>Peak Drowsiness</small>
+          <div class="v" id="peak">0%</div>
+        </div>
+        <div class="card stat">
+          <small>Closed For</small>
+          <div class="v" id="closedFor">0.0s</div>
+        </div>
+      </div>
+
+      <section class="card">
+        <h3>Drowsiness Level (%)</h3>
+        <div class="chart"><canvas id="cLvl"></canvas></div>
+      </section>
+
+      <section class="card">
+        <h3>Eyes Closed Duration (s)</h3>
+        <div class="chart"><canvas id="cDur"></canvas></div>
+      </section>
     </div>
 
-    <div class="main-container">
-        <!-- Video Container -->
-        <div class="video-container">
-            <img id="videoFeed" src="" alt="Video Feed">
-            <div class="controls">
-                <button id="startButton" class="button button-primary">
-                    <i class="mdi mdi-play"></i>
-                    Start Detection
-                </button>
-                <button id="stopButton" class="button button-danger" disabled>
-                    <i class="mdi mdi-stop"></i>
-                    Stop Detection
-                </button>
-            </div>
+    <div class="col">
+      <section class="card">
+        <h3>Alert Sensitivity</h3>
+        <input type="range" class="slider" id="thr" min="5" max="50" value="20">
+        <small style="color:var(--muted)">Alert after <b id="thrVal">20</b> consecutive closed-eye frames</small>
+        <div class="chips">
+          <button class="chip" data-v="35">Low</button>
+          <button class="chip" data-v="20">Medium</button>
+          <button class="chip" data-v="10">High</button>
         </div>
+      </section>
 
-        <!-- Dashboard Grid -->
-        <div class="dashboard-grid">
-            <!-- Left Column -->
-            <div class="left-column">
-                <!-- Status Cards -->
-                <div class="status-grid">
-                    <div class="status-card">
-                        <div class="status-title">Face Detection</div>
-                        <div class="status-value" id="faceStatus">No</div>
-                    </div>
-                    <div class="status-card">
-                        <div class="status-title">Eyes Closed</div>
-                        <div class="status-value" id="eyesStatus">0</div>
-                    </div>
-                    <div class="status-card">
-                        <div class="status-title">Drowsiness Level</div>
-                        <div class="status-value" id="drowsinessLevel">0%</div>
-                    </div>
-                    <div class="status-card">
-                        <div class="status-title">Last Update</div>
-                        <div class="status-value" id="lastUpdate">-</div>
-                    </div>
-                </div>
-
-                <!-- Charts -->
-                <div class="chart-container">
-                    <canvas id="drowsinessChart"></canvas>
-                </div>
-                <div class="chart-container">
-                    <canvas id="eyeClosureChart"></canvas>
-                </div>
-            </div>
-
-            <!-- Right Column -->
-            <div class="right-column">
-                <!-- Logs Panel -->
-                <div class="logs-container">
-                    <h3 class="text-lg font-semibold mb-4">System Logs</h3>
-                    <div id="logsContent"></div>
-                </div>
-            </div>
+      <section class="card">
+        <div class="top">
+          <h3 style="margin:0">System Logs</h3>
+          <button class="btn ghost" id="clearLogs">Clear</button>
         </div>
+        <div class="logs" id="logs"><div class="log">No logs yet.</div></div>
+      </section>
+
+      <section class="card">
+        <h3>How It Works</h3>
+        <div class="steps" id="steps"></div>
+        <p id="stepText"></p>
+      </section>
     </div>
+  </div>
 
-    <!-- Sidebar -->
-    <div class="sidebar" id="profileSidebar">
-        <div class="sidebar-header">
-            <h2 class="text-xl font-bold p-4">Profile & Settings</h2>
-            <button class="button close-button" id="closeSidebarBtn">
-                <i class="mdi mdi-close"></i>
-            </button>
-        </div>
-        
-        <div class="sidebar-content p-4">
-            <div class="menu-items">
-                <div class="menu-item" onclick="openModal('profileSettings')">
-                    <i class="mdi mdi-account-cog"></i>
-                    <span>Profile Settings</span>
-                </div>
-                <div class="menu-item" onclick="openModal('alertSettings')">
-                    <i class="mdi mdi-bell-cog"></i>
-                    <span>Alert Settings</span>
-                </div>
-                <div class="menu-item" onclick="openModal('detection')">
-                    <i class="mdi mdi-cog"></i>
-                    <span>Detection Settings</span>
-                </div>
-                <div class="menu-item" onclick="openModal('sessions')">
-                    <i class="mdi mdi-history"></i>
-                    <span>Session History</span>
-                </div>
-                <div class="menu-item">
-                    <i class="mdi mdi-theme-light-dark"></i>
-                    <span>Dark Mode</span>
-                    <label class="switch ml-auto">
-                        <input type="checkbox" id="darkModeToggle">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-            </div>
-        </div>
-    </div>
+  <footer>Driver Drowsiness Detection Model &middot; Flask + MediaPipe + TensorFlow/Keras + OpenCV</footer>
 
-    <!-- Modals -->
-    <div class="modal-backdrop" id="modalBackdrop"></div>
+  <script>
+    const $ = id => document.getElementById(id);
+    const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    const MAX = 60;
+    let running = false, startTs = 0, alerts = 0, peak = 0, wasAlert = false, closedSince = null;
+    let pollT = null, logT = null, clearedAt = '', muted = false;
+    const snd = new Audio('/static/sounds/alert1.mp3');
+    snd.loop = true;
 
-    <!-- Profile Settings Modal -->
-    <div class="modal" id="profileSettingsModal">
-        <button class="button close-button" onclick="closeModal('profileSettings')">
-            <i class="mdi mdi-close"></i>
-        </button>
-        <h2 class="text-xl font-bold mb-4">Profile Settings</h2>
-        <div class="profile-settings-content">
-            <!-- Profile settings content here -->
-             <p>to be added!!</p>
-        </div>
-    </div>
+    /* ---------- charts ---------- */
+    function mkChart(id, color, max) {
+      return new Chart($(id), {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            data: [],
+            borderColor: color,
+            backgroundColor: color + '33',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 0
+          }]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { display: false },
+            y: {
+              min: 0,
+              max: max,
+              suggestedMax: max ? undefined : 3,
+              ticks: { color: css('--muted') },
+              grid: { color: css('--line') }
+            }
+          }
+        }
+      });
+    }
 
-    <!-- Alert Settings Modal -->
-    <div class="modal" id="alertSettingsModal">
-        <button class="button close-button" onclick="closeModal('alertSettings')">
-            <i class="mdi mdi-close"></i>
-        </button>
-        <h2 class="text-xl font-bold mb-4">Alert Settings</h2>
-        <div class="alert-settings-content">
-            <div class="alert-thresholds">
-                <label class="settings-label">Alert Thresholds</label>
-                <div class="threshold-item">
-                    <span>Low Alert</span>
-                    <input type="number" id="lowAlertThreshold" 
-                           min="10" max="40" value="30" class="threshold-input">
-                    <span>%</span>
-                </div>
-                <div class="threshold-item">
-                    <span>Medium Alert</span>
-                    <input type="number" id="mediumAlertThreshold" 
-                           min="41" max="70" value="50" class="threshold-input">
-                    <span>%</span>
-                </div>
-                <div class="threshold-item">
-                    <span>High Alert</span>
-                    <input type="number" id="highAlertThreshold" 
-                           min="71" max="100" value="70" class="threshold-input">
-                    <span>%</span>
-                </div>
-            </div>
-            <div class="volume-control">
-                <label class="settings-label">Alert Volume</label>
-                <div class="volume-slider-container">
-                    <i class="mdi mdi-volume-low"></i>
-                    <input type="range" id="volumeSlider" class="settings-input"
-                           min="0" max="100" value="70">
-                    <i class="mdi mdi-volume-high"></i>
-                </div>
-                <span id="volumeValue">70%</span>
-            </div>
-        </div>
-    </div>
+    const cLvl = mkChart('cLvl', '#3b82f6', 100);
+    const cDur = mkChart('cDur', '#10b981', undefined);
 
-    <!-- Detection Settings Modal -->
-    <div class="modal" id="detectionModal">
-        <button class="button close-button" onclick="closeModal('detection')">
-            <i class="mdi mdi-close"></i>
-        </button>
-        <h2 class="text-xl font-bold mb-4">Detection Settings</h2>
-        <div class="detection-settings-content">
-            <div class="settings-group">
-                <label class="settings-label">Drowsiness Threshold</label>
-                <input type="range" id="thresholdSlider" class="settings-input" 
-                       min="5" max="50" value="20" step="5">
-                <span id="thresholdValue">20 frames</span>
-            </div>
-        </div>
-    </div>
+    function push(c, v) {
+      const d = c.data;
+      d.labels.push('');
+      d.datasets[0].data.push(v);
+      if (d.labels.length > MAX) {
+        d.labels.shift();
+        d.datasets[0].data.shift();
+      }
+      c.update('none');
+    }
 
-    <!-- Sessions Modal -->
-    <div class="modal" id="sessionsModal">
-        <button class="button close-button" onclick="closeModal('sessions')">
-            <i class="mdi mdi-close"></i>
-        </button>
-        <h2 class="text-xl font-bold mb-4">Session History</h2>
-        <div class="sessions-content">
-            <div id="sessionsList" class="sessions-list">
-                <!-- Sessions will be populated here -->
-            </div>
-        </div>
-    </div>
+    function clearCharts() {
+      [cLvl, cDur].forEach(c => {
+        c.data.labels = [];
+        c.data.datasets[0].data = [];
+        c.update('none');
+      });
+    }
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="{{ url_for('static', filename='js/alert-system.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/user-settings.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/ui-controls.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    /* ---------- theme ---------- */
+    function setTheme(t) {
+      document.documentElement.dataset.theme = t;
+      $('themeBtn').innerHTML = t === 'dark' ? '&#9728;' : '&#9790;';
+      [cLvl, cDur].forEach(c => {
+        c.options.scales.y.ticks.color = css('--muted');
+        c.options.scales.y.grid.color = css('--line');
+        c.update('none');
+      });
+      try {
+        localStorage.setItem('theme', t);
+      } catch (e) {}
+    }
+
+    $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    try {
+      setTheme(localStorage.getItem('theme') || 'dark');
+    } catch (e) {
+      setTheme('dark');
+    }
+
+    /* ---------- UI helpers ---------- */
+    function setPill(text, cls) {
+      const p = $('pill');
+      p.textContent = text;
+      p.className = 'pill ' + cls;
+    }
+
+    const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+    function render(s) {
+      const face = !!s.face_detected, closed = face && s.eyes_closed === 2, lv = s.drowsiness_level || 0;
+      $('face').textContent = face ? 'Yes' : 'No';
+      const eyes = $('eyes');
+      eyes.textContent = face ? (closed ? 'Closed' : 'Open') : '\u2014';
+      eyes.style.color = closed ? 'var(--bad)' : (face ? 'var(--ok)' : '');
+      $('lvl').textContent = lv + '%';
+      $('bar').style.width = lv + '%';
+      $('bar').style.background = lv < 40 ? 'var(--ok)' : lv < 80 ? 'var(--warn)' : 'var(--bad)';
+      $('upd').textContent = s.last_update || '-';
+
+      if (!running) return;
+
+      peak = Math.max(peak, lv);
+      $('peak').textContent = peak + '%';
+      closedSince = closed ? (closedSince || Date.now()) : null;
+      const dur = closedSince ? (Date.now() - closedSince) / 1000 : 0;
+      $('closedFor').textContent = dur.toFixed(1) + 's';
+      push(cLvl, lv);
+      push(cDur, +dur.toFixed(1));
+
+      if (s.alert_active) {
+        if (!wasAlert) {
+          alerts++;
+          $('alerts').textContent = alerts;
+        }
+        $('alertBar').classList.add('show');
+        document.body.classList.add('alert');
+        if (!muted) snd.play().catch(() => {});
+        setPill('DROWSY!', 'bad');
+      } else {
+        $('alertBar').classList.remove('show');
+        document.body.classList.remove('alert');
+        snd.pause();
+        if (Date.now() - startTs < 3000) setPill('Calibrating\u2026', 'warn');
+        else if (!face) setPill('No face found', 'warn');
+        else setPill('Monitoring', 'ok');
+      }
+      wasAlert = !!s.alert_active;
+    }
+
+    async function poll() {
+      try {
+        render(await (await fetch('/status')).json());
+      } catch (e) {
+        setPill('Server offline', 'off');
+      }
+    }
+
+    /* ---------- logs ---------- */
+    async function pollLogs() {
+      try {
+        const l = (await (await fetch('/logs')).json()).filter(x => x.timestamp > clearedAt);
+        const box = $('logs');
+        box.innerHTML = '';
+        if (!l.length) {
+          box.innerHTML = '<div class="log">No logs yet.</div>';
+          return;
+        }
+        l.slice(-40).forEach(x => {
+          const d = document.createElement('div');
+          const bad = /ALERT|ERROR|Error|Failed/.test(x.message);
+          const ok = /loaded|Calibrated|started/.test(x.message);
+          d.className = 'log' + (bad ? ' bad' : ok ? ' ok' : '');
+          const t = document.createElement('time');
+          t.textContent = x.timestamp.slice(11);
+          d.appendChild(t);
+          d.appendChild(document.createTextNode(x.message));
+          box.appendChild(d);
+        });
+        box.scrollTop = box.scrollHeight;
+      } catch (e) {}
+    }
+
+    $('clearLogs').onclick = async () => {
+      try {
+        const l = await (await fetch('/logs')).json();
+        clearedAt = l.length ? l[l.length - 1].timestamp : '';
+      } catch (e) {}
+      $('logs').innerHTML = '<div class="log">Logs cleared.</div>';
+    };
+
+    /* ---------- start / stop ---------- */
+    function setButtons() {
+      $('startBtn').disabled = running;
+      $('stopBtn').disabled = !running;
+    }
+
+    $('startBtn').onclick = async () => {
+      $('startBtn').disabled = true;
+      setPill('Starting\u2026', 'warn');
+      try {
+        const r = await (await fetch('/start_detection')).json();
+        if (r.status === 'started' || r.status === 'already_running') {
+          running = true;
+          startTs = Date.now();
+          alerts = 0;
+          peak = 0;
+          wasAlert = false;
+          closedSince = null;
+          $('alerts').textContent = 0;
+          $('peak').textContent = '0%';
+          clearCharts();
+          $('video').src = '/video_feed?t=' + Date.now();
+          $('video').style.display = 'block';
+          $('ph').style.display = 'none';
+          setPill('Calibrating\u2026', 'warn');
+          clearInterval(pollT);
+          pollT = setInterval(poll, 500);
+        } else {
+          setPill(r.message || 'Could not start', 'bad');
+        }
+      } catch (e) {
+        setPill('Server offline', 'off');
+      }
+      setButtons();
+    };
+
+    $('stopBtn').onclick = async () => {
+      running = false;
+      clearInterval(pollT);
+      snd.pause();
+      try {
+        await fetch('/stop_detection');
+      } catch (e) {}
+      $('video').removeAttribute('src');
+      $('video').style.display = 'none';
+      $('ph').style.display = 'block';
+      $('alertBar').classList.remove('show');
+      document.body.classList.remove('alert');
+      render({ face_detected: false, eyes_closed: 0, drowsiness_level: 0, last_update: '' });
+      $('closedFor').textContent = '0.0s';
+      setPill('Stopped', 'off');
+      setButtons();
+    };
+
+    $('muteBtn').onclick = () => {
+      muted = !muted;
+      if (muted) snd.pause();
+      $('muteBtn').innerHTML = muted ? '&#128263; Sound off' : '&#128266; Sound on';
+    };
+
+    setInterval(() => {
+      if (running) $('time').textContent = fmt((Date.now() - startTs) / 1000);
+    }, 1000);
+
+    /* ---------- sensitivity ---------- */
+    function sendThr(v) {
+      fetch('/set_threshold/' + v).catch(() => {});
+    }
+
+    $('thr').oninput = e => {
+      $('thrVal').textContent = e.target.value;
+    };
+
+    $('thr').onchange = e => sendThr(e.target.value);
+
+    document.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+      $('thr').value = c.dataset.v;
+      $('thrVal').textContent = c.dataset.v;
+      sendThr(c.dataset.v);
+    });
+
+    /* ---------- how it works ---------- */
+    const steps = [
+      ['Webcam', 'OpenCV captures live frames from your webcam about 30 times per second.'],
+      ['Face Mesh', 'MediaPipe Face Mesh locates 478 facial landmarks, including six points around each eye.'],
+      ['EAR + CNN', 'The Eye Aspect Ratio is compared with your own calibrated baseline, so it works for small or big eyes. When the result is unclear, a CNN classifies a brightness-enhanced eye crop.'],
+      ['Alert', 'If both eyes stay closed for the chosen number of frames, the drowsiness level reaches 100% and the alarm sounds.']
+    ];
+
+    steps.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.className = 'step';
+      b.textContent = (i + 1) + '. ' + s[0];
+      b.onclick = () => {
+        document.querySelectorAll('.step').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        $('stepText').textContent = s[1];
+      };
+      $('steps').appendChild(b);
+    });
+
+    $('steps').firstChild.click();
+
+    logT = setInterval(pollLogs, 2000);
+    pollLogs();
+    setButtons();
+  </script>
 </body>
 </html>
+```

@@ -1,9 +1,18 @@
 # app.py
+import google.protobuf.message_factory
+if not hasattr(google.protobuf.message_factory.MessageFactory, "GetPrototype"):
+    google.protobuf.message_factory.MessageFactory.GetPrototype = (
+        lambda self, descriptor: google.protobuf.message_factory.GetMessageClass(descriptor)
+    
+    )
+import os
+os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
+
 from flask import Flask, render_template, Response, jsonify
 import cv2
 import numpy as np
 import mediapipe as mp
-from tensorflow.keras.models import load_model
+from keras.models import load_model
 import os
 import threading
 import time
@@ -48,6 +57,13 @@ RIGHT_EYE = [362, 385, 387, 263, 373, 380]
 
 # Settings
 IMG_SIZE = (64, 64)
+
+# EAR / calibration settings
+ear_baseline = None      # this person's normal open-eye EAR (set during calibration)
+calib_samples = []
+CALIB_FRAMES = 40        # ~1.5 seconds of open eyes at the start
+CLOSED_RATIO = 0.65      # ratio below this -> closed
+OPEN_RATIO = 0.80        # ratio above this -> open (in between, the CNN decides)
 
 class Session:
     def __init__(self):
@@ -119,8 +135,46 @@ def add_to_log(message):
     
     print(f"[{timestamp}] {message}")
 
+
+# ---------------------------------------------------------------------------
+# Eye-state helpers (EAR + CNN hybrid)
+# ---------------------------------------------------------------------------
+def eye_aspect_ratio(lm, idx, w, h):
+    """Eyelid opening relative to eye width. Independent of eye size."""
+    p = [np.array([lm[i].x * w, lm[i].y * h]) for i in idx]
+    v1 = np.linalg.norm(p[1] - p[5])
+    v2 = np.linalg.norm(p[2] - p[4])
+    hz = np.linalg.norm(p[0] - p[3])
+    return (v1 + v2) / (2.0 * hz + 1e-6)
+
+
+def enhance(eye_rgb):
+    """CLAHE on the brightness channel to help in dim light."""
+    lab = cv2.cvtColor(eye_rgb, cv2.COLOR_RGB2LAB)
+    l, a, b = cv2.split(lab)
+    l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(4, 4)).apply(l)
+    return cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2RGB)
+
+
+def cnn_open_prob(rgb_frame, lm, w, h):
+    """Average 'open' probability from the CNN over both eyes."""
+    probs = []
+    for idx in (LEFT_EYE, RIGHT_EYE):
+        xs = [int(lm[i].x * w) for i in idx]
+        ys = [int(lm[i].y * h) for i in idx]
+        cx, cy = (min(xs) + max(xs)) // 2, (min(ys) + max(ys)) // 2
+        half = int((max(xs) - min(xs)) * 0.75)
+        crop = rgb_frame[max(0, cy - half):min(h, cy + half),
+                         max(0, cx - half):min(w, cx + half)]
+        if crop.size == 0:
+            continue
+        crop = cv2.resize(enhance(crop), IMG_SIZE) / 255.0
+        probs.append(float(model.predict(np.expand_dims(crop, 0), verbose=0)[0][0]))
+    return sum(probs) / len(probs) if probs else 1.0
+
+
 def process_frame():
-    global current_frame, closed_frames, alarm_on, detection_status
+    global current_frame, closed_frames, alarm_on, detection_status, ear_baseline, calib_samples
     
     if cap is None or not cap.isOpened():
         return
@@ -145,53 +199,48 @@ def process_frame():
     
     if face_detected:
         eyes_closed = 0
-        
-        for face_landmarks in results.multi_face_landmarks:
-            # Process each eye
-            for eye_idx, eye_indices in enumerate([LEFT_EYE, RIGHT_EYE]):
-                eye_name = "Left Eye" if eye_idx == 0 else "Right Eye"
-                
-                # Get coordinates
-                x_coords = [int(face_landmarks.landmark[i].x * w) for i in eye_indices]
-                y_coords = [int(face_landmarks.landmark[i].y * h) for i in eye_indices]
-                x_min, x_max = min(x_coords), max(x_coords)
-                y_min, y_max = min(y_coords), max(y_coords)
-                
-                # Add padding
-                padding = 5
-                x_min = max(0, x_min - padding)
-                y_min = max(0, y_min - padding)
-                x_max = min(w, x_max + padding)
-                y_max = min(h, y_max + padding)
-                
-                # Extract eye region
-                eye_img = frame[y_min:y_max, x_min:x_max]
-                if eye_img.size == 0 or eye_img.shape[0] == 0 or eye_img.shape[1] == 0:
-                    continue
-                    
-                try:
-                    # Resize and prepare for model
-                    eye_img = cv2.resize(eye_img, IMG_SIZE)
-                    eye_input = eye_img / 255.0
-                    eye_input = np.expand_dims(eye_input, axis=0)
-                    
-                    # Predict
-                    prediction = model.predict(eye_input, verbose=0)
-                    label = "Closed" if prediction < 0.5 else "Open"
-                    
-                    if label == "Closed":
-                        eyes_closed += 1
-                        
-                    # Draw eye box and label
-                    color = (0, 0, 255) if label == "Closed" else (0, 255, 0)
-                    cv2.rectangle(display_frame, (x_min, y_min), (x_max, y_max), color, 2)
-                    cv2.putText(display_frame, f"{eye_name}: {label}", 
-                               (x_min, y_min - 5), cv2.FONT_HERSHEY_SIMPLEX, 
-                               0.6, color, 2)
-                               
-                except Exception as e:
-                    add_to_log(f"Error processing eye: {str(e)}")
-                    continue
+        lm = results.multi_face_landmarks[0].landmark
+
+        # Average EAR of both eyes
+        ear = (eye_aspect_ratio(lm, LEFT_EYE, w, h) +
+               eye_aspect_ratio(lm, RIGHT_EYE, w, h)) / 2
+
+        # Calibrate to this person's normal open-eye EAR
+        if ear_baseline is None:
+            calib_samples.append(ear)
+            ratio = 1.0
+            cv2.putText(display_frame, "Calibrating - keep eyes open",
+                        (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+            if len(calib_samples) >= CALIB_FRAMES:
+                ear_baseline = float(np.median(calib_samples))
+                add_to_log(f"Calibrated open-eye EAR: {ear_baseline:.3f}")
+        else:
+            ratio = ear / ear_baseline
+
+        # Decide open / closed
+        if ratio < CLOSED_RATIO:
+            closed = True
+        elif ratio > OPEN_RATIO:
+            closed = False
+            if ear_baseline is not None:   # slowly adapt to lighting / pose
+                ear_baseline = 0.98 * ear_baseline + 0.02 * ear
+        else:
+            # ambiguous zone -> let the CNN decide
+            closed = cnn_open_prob(rgb_frame, lm, w, h) < 0.5
+
+        label = "Closed" if closed else "Open"
+        color = (0, 0, 255) if closed else (0, 255, 0)
+        eyes_closed = 2 if closed else 0
+
+        # Draw a box around each eye
+        for idx in (LEFT_EYE, RIGHT_EYE):
+            xs = [int(lm[i].x * w) for i in idx]
+            ys = [int(lm[i].y * h) for i in idx]
+            cv2.rectangle(display_frame, (min(xs) - 8, min(ys) - 8),
+                          (max(xs) + 8, max(ys) + 8), color, 2)
+
+        cv2.putText(display_frame, f"{label}  EAR {ear:.2f}  ratio {ratio:.2f}",
+                    (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
         
         # Update eye state
         detection_status["eyes_closed"] = eyes_closed
@@ -257,10 +306,12 @@ def generate_frames():
         time.sleep(0.03)  # ~30 FPS
 
 def run_detection_thread():
-    global is_running, cap, closed_frames
+    global is_running, cap, closed_frames, ear_baseline, calib_samples
     
     add_to_log("Detection thread started")
     closed_frames = 0
+    ear_baseline = None      # re-calibrate every time detection starts
+    calib_samples = []
     
     while is_running:
         process_frame()

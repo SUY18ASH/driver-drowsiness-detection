@@ -1,6 +1,6 @@
-opencv-python
-tensorflow
-keras
+flask
 numpy
-scikit-learn
-mediapipe
+opencv-python
+tensorflow==2.16.2
+mediapipe==0.10.14
+protobuf==4.25.3
